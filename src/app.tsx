@@ -8,7 +8,7 @@ import { useStudio } from './store';
 import { groups, tools } from './tools';
 import type { Tool } from './pdf/model';
 
-const repository = 'https://github.com/DevByMySelf/pdf-studio';
+const repository = 'https://github.com/dbm-labs/pdf-studio';
 const base = import.meta.env.BASE_URL;
 
 export function App() {

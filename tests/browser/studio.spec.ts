@@ -38,7 +38,7 @@ test('Thai defaults, responsive navigation and theme/language persist', async ({
   await expect(page.locator('html')).toHaveAttribute('lang', 'th');
   await expect(page.getByRole('heading', { name: 'รวมไฟล์ PDF', level: 1 })).toBeVisible();
   await expect(page.getByText('ไฟล์ของคุณจะถูกประมวลผลภายในอุปกรณ์เท่านั้น ไม่มีการส่งข้อมูลไปยังเซิร์ฟเวอร์')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'ซอร์สโค้ดบน GitHub' })).toHaveAttribute('href', 'https://github.com/DevByMySelf/pdf-studio');
+  await expect(page.getByRole('link', { name: 'ซอร์สโค้ดบน GitHub' })).toHaveAttribute('href', 'https://github.com/dbm-labs/pdf-studio');
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 360, height: 780 });
@@ -178,12 +178,13 @@ test('cancels raster processing and allows a conversion retry', async ({ page })
   expect(Object.keys(zip.files)).toHaveLength(24);
 });
 
-test('loads and processes offline under the Pages prefix with no document requests', async ({ page, context }) => {
+test('loads and processes offline under the Pages prefix with no document requests', async ({ page, context, baseURL }) => {
+  const site = new URL('./', baseURL!).href;
   const outbound: string[] = [];
   const missing: string[] = [];
   context.on('request', (request) => {
     const url = request.url();
-    if (/^https?:/.test(url) && (!url.startsWith('http://127.0.0.1:4173/pdf-studio/') || request.method() !== 'GET' || /offline-input/.test(url))) {
+    if (/^https?:/.test(url) && (!url.startsWith(site) || request.method() !== 'GET' || /offline-input/.test(url))) {
       outbound.push(request.method() + ' ' + url);
     }
   });

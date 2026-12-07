@@ -66,8 +66,10 @@ If Bun is missing from the current PowerShell session, invoke the existing execu
 
 ## การเผยแพร่ / Deployment
 
-เป้าหมายคือ GitHub Pages ของ `DevByMySelf/pdf-studio` ตั้งค่า **Settings → Pages → Source → GitHub Actions** เวิร์กโฟลว์ตรวจ pull request และบิลด์จาก `main` ก่อนเผยแพร่เฉพาะ `dist/`
+GitHub Pages ของ `dbm-labs/pdf-studio` ใช้ **Settings → Pages → Source → GitHub Actions** เวิร์กโฟลว์ตรวจ pull request และบิลด์จาก `main` ก่อนเผยแพร่เฉพาะ `dist/`
 
-The workflow tests pull requests and publishes only the verified `dist/` artifact from `main`. The Vite base path is `/pdf-studio/`. [GitHub Pages target](https://devbymyself.github.io/pdf-studio/) · [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+The workflow tests pull requests and publishes only the verified `dist/` artifact from `main`. The Vite base path is `/pdf-studio/`. [Live GitHub Pages site](https://dbm-labs.github.io/pdf-studio/) · [GitHub Pages workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+
+ตั้งค่า `PDF_STUDIO_TEST_URL=https://dbm-labs.github.io/pdf-studio/` ก่อนรัน browser tests เพื่อทดสอบเว็บที่เผยแพร่ / Set this environment variable to run the browser suite against the live site.
 
 [Implementation status](./TASKS.md) · [Third-party licenses](./THIRD_PARTY_LICENSES.md)
