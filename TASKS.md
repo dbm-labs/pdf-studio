@@ -8,7 +8,7 @@
 - [x] บิลด์สำหรับ `/pdf-studio/` ตรวจแอสเซ็ต และจัดทำเอกสาร / Build for `/pdf-studio/`, verify assets and document.
 - [x] เพิ่มเวิร์กโฟลว์ GitHub Actions ให้ทดสอบและส่งเฉพาะ `dist/` / Add a workflow that tests and deploys only `dist/`.
 - [x] ได้รับอนุมัติให้สร้างรีโพซิทอรีสาธารณะและเผยแพร่ / Approved to create the public repository and deploy.
-- [ ] ตรวจการรันบน GitHub Actions และ URL ที่เผยแพร่จริง / Verify the hosted workflow and live URL.
+- [x] ตรวจ GitHub Actions และยืนยันว่าเว็บที่เผยแพร่ตอบ HTTP 200 / Verify successful deployment and an HTTP 200 response. [Workflow run](https://github.com/dbm-labs/pdf-studio/actions/runs/47771666075) · [Live site](https://dbm-labs.github.io/pdf-studio/)
 
 ## ผลการตรวจในเครื่อง / Local verification
 

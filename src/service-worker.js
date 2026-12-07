@@ -2,15 +2,18 @@ const prefix = 'pdf-studio-';
 const cacheName = prefix + 'BUILD_CACHE_KEY';
 const files = /* BUILD_FILES */ [];
 const scope = self.registration.scope;
+const bundles = new URL('assets/', scope).href;
 const urls = [scope, ...files.filter((path) => path !== 'index.html').map((path) => new URL(path, scope).href)];
 const precache = new Set(urls);
 const index = new URL('index.html', scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then(async (cache) => {
-    // Fetch in small batches to avoid overloading the initial connection.
-    for (let start = 0; start < urls.length; start += 20) {
-      await cache.addAll(urls.slice(start, start + 20).map((url) => new Request(url, { cache: 'reload' })));
+    // Limit first-visit concurrency while keeping the connection busy.
+    for (let start = 0; start < urls.length; start += 48) {
+      await cache.addAll(urls.slice(start, start + 48).map((url) => new Request(url, {
+        cache: url.startsWith(bundles) ? 'default' : 'reload',
+      })));
     }
   }));
 });

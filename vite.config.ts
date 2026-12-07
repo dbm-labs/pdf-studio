@@ -41,7 +41,10 @@ export default defineConfig({
           cpSync(join(pdfAssets, folder), join('dist', 'pdf-assets', folder), { recursive: true });
         }
         copyLicenses('dist');
-        const paths = listFiles('dist').filter((file) => file !== 'sw.js').sort();
+        const paths = listFiles('dist').filter((file) =>
+          file !== 'sw.js' && file !== 'THIRD_PARTY_LICENSES.md'
+          && !file.startsWith('licenses/') && !/(?:^|\/)LICENSE[^/]*$/i.test(file),
+        ).sort();
         const hash = createHash('sha256');
         for (const path of paths) hash.update(path).update(readFileSync(join('dist', path)));
         const template = readFileSync('src/service-worker.js', 'utf8');

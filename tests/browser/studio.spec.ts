@@ -180,6 +180,8 @@ test('cancels raster processing and allows a conversion retry', async ({ page })
 
 test('loads and processes offline under the Pages prefix with no document requests', async ({ page, context, baseURL }) => {
   const site = new URL('./', baseURL!).href;
+  const hosted = new URL(site).protocol === 'https:';
+  if (hosted) test.setTimeout(120_000);
   const outbound: string[] = [];
   const missing: string[] = [];
   context.on('request', (request) => {
@@ -190,7 +192,7 @@ test('loads and processes offline under the Pages prefix with no document reques
   });
   context.on('response', (response) => { if (response.status() >= 400) missing.push(response.url()); });
   await english(page);
-  await expect(page.getByText('Ready for offline use')).toBeVisible();
+  await expect(page.getByText('Ready for offline use')).toBeVisible({ timeout: hosted ? 90_000 : 10_000 });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const assets = await page.evaluate(async () => {
     const [cache] = (await caches.keys()).filter((key) => key.startsWith('pdf-studio-'));
