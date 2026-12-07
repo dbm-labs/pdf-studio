@@ -186,6 +186,54 @@ test('converts only selected PDF pages, keeping their original page numbers', as
   expect(third.readUInt32BE(16)).toBe(130);
 });
 
+test('selects thumbnails for image export and splitting without entering page numbers', async ({ page }, testInfo) => {
+  await english(page);
+  const source = await pdf('thumbnails.pdf', [80, 100, 130, 170, 200]);
+  for (const tool of ['PDF to images', 'Split PDF']) {
+    await selectTool(page, tool);
+    await page.locator('input[type=file]').setInputFiles(source);
+    const ranges = page.getByLabel('Page ranges');
+    const first = page.getByRole('button', { name: 'Select Page 1', exact: true });
+    const third = page.getByRole('button', { name: 'Select Page 3', exact: true });
+
+    await ranges.fill('1-3, 5');
+    await expect(third).toHaveAttribute('aria-pressed', 'true');
+    await third.click();
+    await expect(ranges).toHaveValue('1-2, 5');
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await expect(ranges).toHaveValue('');
+
+    await third.click();
+    await first.press('Space');
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect(ranges).toHaveValue('3, 1');
+    await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Enlarge Page 3' }).click();
+    await expect(page.getByRole('dialog').locator('canvas')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(third).toHaveAttribute('aria-pressed', 'true');
+
+    if (tool === 'PDF to images') {
+      await page.getByRole('button', { name: 'Convert to images' }).click();
+      const zip = await JSZip.loadAsync(await download(page, 'thumbnails-png.zip'));
+      expect(Object.keys(zip.files)).toEqual(['thumbnails-page-3.png', 'thumbnails-page-1.png']);
+    } else {
+      await page.getByRole('region', { name: 'Workspace' }).getByRole('button', { name: 'Split PDF', exact: true }).click();
+      const zip = await JSZip.loadAsync(await download(page, 'thumbnails-split.zip'));
+      const names = ['thumbnails-1-pages-3.pdf', 'thumbnails-2-pages-1.pdf'];
+      expect(Object.keys(zip.files)).toEqual(names);
+      for (const [position, name] of names.entries()) {
+        const split = await PDFDocument.load(await zip.file(name)!.async('uint8array'));
+        expect(split.getPages().map((item) => item.getWidth())).toEqual([position === 0 ? 130 : 80]);
+      }
+      await page.setViewportSize({ width: 390, height: 780 });
+      await expect(third).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      await page.screenshot({ path: testInfo.outputPath('selected-pages-mobile.png'), fullPage: true });
+    }
+  }
+});
+
 test('cancels raster processing and allows a conversion retry', async ({ page }) => {
   await english(page);
   await selectTool(page, 'PDF to images');

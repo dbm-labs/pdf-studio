@@ -1,9 +1,9 @@
 import { Check, ChevronLeft, ChevronRight, CloudUpload, Download, FileText, FolderOpen, LoaderCircle,
   RotateCcw, RotateCw, Trash2, Undo2, X, ZoomIn } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { errorCode, parseRanges, type Dpi, type ImageFormat, type Output, type Page, type Tool, type WorkerJob } from '../pdf/model';
+import { errorCode, parseRanges, toggleRangePage, type Dpi, type ImageFormat, type Output, type Page, type Tool, type WorkerJob } from '../pdf/model';
 import { exportImages, openPdf } from '../pdf/render';
 import { runJob } from '../pdf/worker-client';
 import { arrayMove, MoveButtons, SortableGroup, SortableItem } from './sortable';
@@ -20,6 +20,7 @@ export function Workbench({ tool }: { tool: Tool }) {
   const { t, i18n } = useTranslation();
   const multi = tool === 'merge' || tool === 'fromImages';
   const images = tool === 'fromImages';
+  const selectable = tool === 'split' || tool === 'toImages';
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [pages, setPages] = useState<Page[]>([]);
@@ -39,6 +40,15 @@ export function Workbench({ tool }: { tool: Tool }) {
   const nesting = useRef(0);
   const active = progress !== undefined;
   const single = multi ? undefined : files[0]?.file;
+  const selection = useMemo(() => {
+    if (!selectable || !pdf) return;
+    try {
+      const groups = ranges.trim() ? parseRanges(ranges, pdf.numPages) : [];
+      return { groups, indices: new Set(groups.flat()) };
+    } catch {
+      return;
+    }
+  }, [pdf, ranges, selectable]);
 
   useEffect(() => () => job.current?.abort(), []);
 
@@ -72,6 +82,16 @@ export function Workbench({ tool }: { tool: Tool }) {
   function invalidate() {
     setError('');
     setResult(undefined);
+  }
+
+  function updateRanges(next: string) {
+    invalidate();
+    setRanges(next);
+  }
+
+  function selectPage(index: number) {
+    if (!selection || active) return;
+    updateRanges(toggleRangePage(selection.groups, index));
   }
 
   function resetDocument() {
@@ -230,10 +250,10 @@ export function Workbench({ tool }: { tool: Tool }) {
       </SortableGroup>
 
       {loading && <p className="loading-line" role="status"><LoaderCircle size={17} className="spin" />{t('loading')}</p>}
-      {pdf && (tool === 'split' || tool === 'toImages') && <div className="settings">
+      {pdf && selectable && <div className="settings">
         <label htmlFor="ranges">{t('ranges')}</label>
         <input id="ranges" value={ranges} placeholder="1-3, 5" disabled={active} aria-describedby="range-hint"
-          onChange={(event) => { invalidate(); setRanges(event.target.value); }} />
+          aria-invalid={!selection} onChange={(event) => updateRanges(event.target.value)} />
         <p id="range-hint">{t(tool === 'split' ? 'rangeHint' : 'imageRangeHint')}</p>
       </div>}
       {pdf && tool === 'toImages' && <div className="settings settings-row">
@@ -264,25 +284,44 @@ export function Workbench({ tool }: { tool: Tool }) {
 
       {pdf && <div className="page-section">
         <div className="section-head">
-          <div><h2>{t('pages')}</h2>{tool === 'reorder' && <p>{t('pageOrderHint')}</p>}</div>
-          {pages.length > chunkSize && <div className="pagination">
-            <Button variant="ghost" size="icon" disabled={chunk === 0} aria-label={t('previous', { name: t('pages') })}
-              onClick={() => setChunk(chunk - 1)}><ChevronLeft size={16} /></Button>
-            <span>{chunk * chunkSize + 1}–{Math.min((chunk + 1) * chunkSize, pages.length)} / {pages.length}</span>
-            <Button variant="ghost" size="icon" disabled={(chunk + 1) * chunkSize >= pages.length}
-              aria-label={t('next', { name: t('pages') })} onClick={() => setChunk(chunk + 1)}><ChevronRight size={16} /></Button>
-          </div>}
+          <div>
+            <h2>{t('pages')}</h2>
+            {tool === 'reorder' && <p>{t('pageOrderHint')}</p>}
+            {selectable && <p>{t(selection ? 'pageSelectHint' : 'fixRangeToSelect')}</p>}
+          </div>
+          <div className="page-actions">
+            {selectable && ranges.trim() && <div className="page-selection-summary">
+              {selection && <span role="status">{t('selectedPages', { count: selection.indices.size })}</span>}
+              <Button variant="outline" size="small" disabled={active} onClick={() => updateRanges('')}>{t('clearSelection')}</Button>
+            </div>}
+            {pages.length > chunkSize && <div className="pagination">
+              <Button variant="ghost" size="icon" disabled={chunk === 0} aria-label={t('previous', { name: t('pages') })}
+                onClick={() => setChunk(chunk - 1)}><ChevronLeft size={16} /></Button>
+              <span>{chunk * chunkSize + 1}–{Math.min((chunk + 1) * chunkSize, pages.length)} / {pages.length}</span>
+              <Button variant="ghost" size="icon" disabled={(chunk + 1) * chunkSize >= pages.length}
+                aria-label={t('next', { name: t('pages') })} onClick={() => setChunk(chunk + 1)}><ChevronRight size={16} /></Button>
+            </div>}
+          </div>
         </div>
         <SortableGroup ids={pageIds} onMove={(from, to) => movePages(from + chunk * chunkSize, to + chunk * chunkSize)}>
           <ul className="page-grid">{shown.map((page, localPosition) => {
             const position = localPosition + chunk * chunkSize;
             const name = t('page', { number: page.index + 1 });
+            const selected = selection?.indices.has(page.index) ?? false;
             return <SortableItem key={page.index} id={String(page.index)} name={name} disabled={tool !== 'reorder' || active}
-              className={`page-card ${page.deleted ? 'page-deleted' : ''}`}>
+              className={`page-card ${page.deleted ? 'page-deleted' : ''} ${selected ? 'page-selected' : ''}`}>
               {(handle) => <>
-                <button type="button" className="page-image" aria-label={t('zoom', { name })} onClick={() => setPreview(page)}>
-                  <PdfThumbnail document={pdf} index={page.index} rotation={page.rotation} /><ZoomIn className="zoom-icon" size={16} />
-                </button>
+                <div className="page-image-wrap">
+                  <button type="button" className="page-image" aria-label={t(selectable ? 'selectPage' : 'zoom', { name })}
+                    aria-pressed={selectable ? selected : undefined} disabled={selectable && (!selection || active)}
+                    onClick={() => selectable ? selectPage(page.index) : setPreview(page)}>
+                    <PdfThumbnail document={pdf} index={page.index} rotation={page.rotation} />
+                    {selectable ? <span className="page-selection-mark" aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>
+                      : <ZoomIn className="zoom-icon" size={16} />}
+                  </button>
+                  {selectable && <Button variant="outline" size="icon" className="page-zoom-button" aria-label={t('zoom', { name })}
+                    title={t('zoom', { name })} onClick={() => setPreview(page)}><ZoomIn size={16} /></Button>}
+                </div>
                 <div className="page-label">{name}{page.deleted && <small>{t('deleted')}</small>}</div>
                 <div className="page-controls">
                   {handle}

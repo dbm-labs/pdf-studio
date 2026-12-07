@@ -14,10 +14,10 @@
 
 | Check | Result |
 | --- | --- |
-| `bun run test` | 5 ผ่าน / 5 passed |
+| `bun run test` | 6 ผ่าน / 6 passed |
 | `bun run build` | ผ่าน / Passed |
-| `bun run test:browser` | 9 ผ่านใน Chrome บน Windows / 9 passed in Chrome on Windows |
+| `bun run test:browser` | 10 ผ่านใน Chrome บน Windows / 10 passed in Chrome on Windows |
 
 ชุดทดสอบอ่าน PDF, PNG, JPEG และ ZIP ที่ดาวน์โหลดจริง ตรวจพาธและการแคชของ worker, ฟอนต์ไทยและแอสเซ็ต PDF.js รวมถึงประมวลผลหลังตัดการเชื่อมต่อ การทดสอบการลบไฟล์ตรวจการคืน Canvas, Worker และ URL ดาวน์โหลด
 
-The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, selected-page image export with original page numbering, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.
+The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, thumbnail selection for splitting and image export, original page numbering in exported images, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.

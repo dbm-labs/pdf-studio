@@ -29,6 +29,21 @@ export function parseRanges(value: string, pageCount: number): number[][] {
   });
 }
 
+export function toggleRangePage(groups: number[][], index: number): string {
+  const included = groups.some((group) => group.includes(index));
+  const updated = included ? groups.flatMap((group) => {
+    const position = group.indexOf(index);
+    if (position === -1) return [group];
+    // Keep the remaining contiguous parts of the original range separate.
+    return [group.slice(0, position), group.slice(position + 1)].filter((part) => part.length > 0);
+  }) : [...groups, [index]];
+
+  return updated.map((group) => {
+    const first = group[0] + 1;
+    return group.length === 1 ? String(first) : `${first}-${group[group.length - 1] + 1}`;
+  }).join(', ');
+}
+
 export function baseName(name: string) {
   return name.replace(/\.[^.]+$/, '') || 'document';
 }

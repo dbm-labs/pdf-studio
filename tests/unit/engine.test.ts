@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import JSZip from 'jszip';
 import { degrees, PDFDocument } from 'pdf-lib';
 import { processJob } from '../../src/pdf/engine';
-import { parseRanges } from '../../src/pdf/model';
+import { parseRanges, toggleRangePage } from '../../src/pdf/model';
 
 async function fixture(name: string, widths: number[]) {
   const pdf = await PDFDocument.create();
@@ -18,6 +18,13 @@ test('range syntax handles whitespace, overlap and local bounds', () => {
   for (const input of ['', '0', '5', '2-1', '1,', '1.5', '1e2']) {
     expect(() => parseRanges(input, 4)).toThrow('range');
   }
+});
+
+test('thumbnail toggles preserve the remaining parts of typed ranges', () => {
+  const groups = parseRanges('1-5, 3-4, 8', 9);
+  expect(toggleRangePage(groups, 2)).toBe('1-2, 4-5, 4, 8');
+  expect(toggleRangePage(groups, 8)).toBe('1-5, 3-4, 8, 9');
+  expect(toggleRangePage([[0]], 0)).toBe('');
 });
 
 test('merges real PDFs in input order and reports progress', async () => {
