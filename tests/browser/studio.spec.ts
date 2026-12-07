@@ -1,0 +1,260 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+import JSZip from 'jszip';
+import { degrees, PDFDocument, rgb } from 'pdf-lib';
+
+async function pdf(name: string, widths: number[], height = 90, rotation = 0) {
+  const document = await PDFDocument.create();
+  for (const width of widths) {
+    const page = document.addPage([width, height]);
+    page.drawRectangle({ x: 8, y: 8, width: 20, height: 20, color: rgb(0.35, 0.2, 0.8) });
+    page.setRotation(degrees(rotation));
+  }
+  return { name, mimeType: 'application/pdf', buffer: Buffer.from(await document.save()) };
+}
+
+async function english(page: Page) {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'เปลี่ยนภาษา' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+}
+
+async function selectTool(page: Page, name: string) {
+  await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+async function download(page: Page, name: string) {
+  await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download', exact: true }).click();
+  const result = await pending;
+  expect(result.suggestedFilename()).toBe(name);
+  return readFile((await result.path())!);
+}
+
+test('Thai defaults, responsive navigation and theme/language persist', async ({ page }, testInfo) => {
+  await page.goto('./');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'th');
+  await expect(page.getByRole('heading', { name: 'รวมไฟล์ PDF', level: 1 })).toBeVisible();
+  await expect(page.getByText('ไฟล์ของคุณจะถูกประมวลผลภายในอุปกรณ์เท่านั้น ไม่มีการส่งข้อมูลไปยังเซิร์ฟเวอร์')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'ซอร์สโค้ดบน GitHub' })).toHaveAttribute('href', 'https://github.com/DevByMySelf/pdf-studio');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: testInfo.outputPath('desktop.png'), fullPage: true });
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.screenshot({ path: testInfo.outputPath('mobile.png'), fullPage: true });
+  await page.getByRole('button', { name: 'เปิดเมนูเครื่องมือ' }).click();
+  await selectTool(page, 'แยกไฟล์ PDF');
+  await expect(page.getByRole('navigation')).toBeHidden();
+  await page.getByRole('button', { name: 'เปลี่ยนภาษา' }).click();
+  await page.getByRole('button', { name: 'Toggle theme' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('drops, drags, merges and downloads actual PDF pages', async ({ page }) => {
+  await english(page);
+  const first = await pdf('first.pdf', [120]);
+  const second = await pdf('second.pdf', [190, 220]);
+  const transfer = await page.evaluateHandle((inputs) => {
+    const data = new DataTransfer();
+    for (const { name, bytes } of inputs) {
+      data.items.add(new File([Uint8Array.from(bytes)], name, { type: 'application/pdf' }));
+    }
+    return data;
+  }, [first, second].map(({ name, buffer }) => ({ name, bytes: [...buffer] })));
+  await page.getByRole('region', { name: 'Workspace' }).dispatchEvent('drop', { dataTransfer: transfer });
+  const from = await page.getByRole('button', { name: 'Drag second.pdf to reorder' }).boundingBox();
+  const to = await page.getByRole('button', { name: 'Drag first.pdf to reorder' }).boundingBox();
+  expect(from && to).toBeTruthy();
+  await page.mouse.move(from!.x + 12, from!.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(to!.x + 12, to!.y + 8, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.locator('.file-row').first()).toContainText('second.pdf');
+  // dnd-kit briefly suppresses the trailing click after a pointer drag.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 5000 });
+  const merged = await PDFDocument.load(await download(page, 'merged.pdf'));
+  expect(merged.getPages().map((item) => item.getWidth())).toEqual([190, 220, 120]);
+});
+
+test('validates split ranges and exports one PDF per range inside the ZIP', async ({ page }) => {
+  await english(page);
+  await selectTool(page, 'Split PDF');
+  await page.locator('input[type=file]').setInputFiles(await pdf('source.pdf', [100, 200, 300]));
+  await page.getByLabel('Page ranges').fill('1-9');
+  await page.getByRole('main').getByRole('button', { name: 'Split PDF', exact: true }).first().click();
+  await expect(page.getByRole('alert')).toContainText('Check the page ranges');
+  await page.getByLabel('Page ranges').fill('2-3, 1');
+  await page.getByRole('main').getByRole('button', { name: 'Split PDF', exact: true }).first().click();
+  const archive = await JSZip.loadAsync(await download(page, 'source-split.zip'));
+  const subset = await PDFDocument.load(await archive.file('source-1-pages-2-3.pdf')!.async('uint8array'));
+  expect(subset.getPages().map((item) => item.getWidth())).toEqual([200, 300]);
+  expect(archive.file('source-2-pages-1.pdf')).toBeTruthy();
+});
+
+test('renders previews and performs reorder, rotate and delete', async ({ page }) => {
+  await english(page);
+  const fixture = await pdf('source.pdf', [100, 200, 300], 90, 90);
+  await selectTool(page, 'Preview PDF');
+  await page.locator('input[type=file]').setInputFiles(fixture);
+  await page.getByRole('button', { name: 'Enlarge Page 1' }).click();
+  await expect(page.getByRole('dialog').locator('canvas')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  for (const tool of ['Reorder pages', 'Rotate pages', 'Delete pages']) {
+    await selectTool(page, tool);
+    await page.locator('input[type=file]').setInputFiles(fixture);
+    if (tool === 'Reorder pages') {
+      await page.getByRole('button', { name: 'Move Page 2 up' }).click();
+      await page.getByRole('button', { name: 'Save page order' }).click();
+    } else if (tool === 'Rotate pages') {
+      await page.getByRole('button', { name: 'Rotate Page 1 right' }).click();
+      await page.getByRole('button', { name: 'Save rotated pages' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Delete Page 2' }).click();
+      await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+    }
+    const output = await PDFDocument.load(await download(page, 'source-edited.pdf'));
+    if (tool === 'Reorder pages') expect(output.getPages().map((item) => item.getWidth())).toEqual([200, 100, 300]);
+    if (tool === 'Rotate pages') expect(output.getPage(0).getRotation().angle).toBe(180);
+    if (tool === 'Delete pages') expect(output.getPages().map((item) => item.getWidth())).toEqual([100, 300]);
+  }
+});
+
+test('exports density and expected pixel dimensions in PNG and JPEG, then imports them', async ({ page }) => {
+  await english(page);
+  await selectTool(page, 'PDF to images');
+  await page.locator('input[type=file]').setInputFiles(await pdf('source.pdf', [72], 72));
+  const format = page.getByLabel('Image format');
+  const dpi = page.getByLabel('Resolution');
+  await expect(dpi.locator('option')).toHaveText(['72 DPI', '150 DPI', '300 DPI', '600 DPI']);
+  await dpi.selectOption('300');
+  await page.getByRole('button', { name: 'Convert to images' }).click();
+  const png = await download(page, 'source-page-1.png');
+  expect(png.readUInt32BE(16)).toBe(300);
+  expect(png.readUInt32BE(20)).toBe(300);
+  expect(png.toString('ascii', 37, 41)).toBe('pHYs');
+  expect(png.readUInt32BE(41)).toBe(11811);
+  await format.selectOption('jpeg');
+  await dpi.selectOption('600');
+  await page.getByRole('button', { name: 'Convert to images' }).click();
+  const jpeg = await download(page, 'source-page-1.jpg');
+  expect(jpeg.toString('ascii', 6, 10)).toBe('JFIF');
+  expect(jpeg.readUInt16BE(14)).toBe(600);
+  const dimensions = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(data)], { type: 'image/jpeg' }));
+    try { return [bitmap.width, bitmap.height]; } finally { bitmap.close(); }
+  }, [...jpeg]);
+  expect(dimensions).toEqual([600, 600]);
+  await selectTool(page, 'Images to PDF');
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'page.png', mimeType: 'image/png', buffer: png },
+    { name: 'page.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+  ]);
+  await page.getByRole('button', { name: 'Create PDF' }).click();
+  const output = await PDFDocument.load(await download(page, 'images.pdf'));
+  expect(output.getPages().map((item) => item.getWidth())).toEqual([225, 450]);
+});
+
+test('cancels raster processing and allows a conversion retry', async ({ page }) => {
+  await english(page);
+  await selectTool(page, 'PDF to images');
+  await page.locator('input[type=file]').setInputFiles(await pdf('long.pdf', Array(24).fill(350), 350));
+  await page.getByLabel('Resolution').selectOption('600');
+  await page.getByRole('button', { name: 'Convert to images' }).click();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByText('Processing cancelled.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Download' })).toHaveCount(0);
+  await page.getByLabel('Resolution').selectOption('72');
+  await page.getByRole('button', { name: 'Convert to images' }).click();
+  const zip = await JSZip.loadAsync(await download(page, 'long-png.zip'));
+  expect(Object.keys(zip.files)).toHaveLength(24);
+});
+
+test('loads and processes offline under the Pages prefix with no document requests', async ({ page, context }) => {
+  const outbound: string[] = [];
+  const missing: string[] = [];
+  context.on('request', (request) => {
+    const url = request.url();
+    if (/^https?:/.test(url) && (!url.startsWith('http://127.0.0.1:4173/pdf-studio/') || request.method() !== 'GET' || /offline-input/.test(url))) {
+      outbound.push(request.method() + ' ' + url);
+    }
+  });
+  context.on('response', (response) => { if (response.status() >= 400) missing.push(response.url()); });
+  await english(page);
+  await expect(page.getByText('Ready for offline use')).toBeVisible();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  const assets = await page.evaluate(async () => {
+    const [cache] = (await caches.keys()).filter((key) => key.startsWith('pdf-studio-'));
+    return (await (await caches.open(cache)).keys()).map((request) => request.url);
+  });
+  for (const pattern of [/pdf\.worker.*\.mjs$/, /engine\.worker.*\.js$/, /thai-wght.*\.woff2$/, /\/cmaps\/.+\.bcmap$/, /\/wasm\/.+\.wasm$/, /\/iccs\/.+\.icc$/]) {
+    expect(assets.some((asset) => pattern.test(asset)), String(pattern)).toBe(true);
+  }
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await selectTool(page, 'Split PDF');
+  await page.locator('input[type=file]').setInputFiles(await pdf('offline-input.pdf', [72, 150]));
+  await expect(page.locator('.page-grid canvas').first()).toBeVisible();
+  await page.getByLabel('Page ranges').fill('2');
+  await page.getByRole('main').getByRole('button', { name: 'Split PDF', exact: true }).first().click();
+  const output = await PDFDocument.load(await download(page, 'offline-input-1-pages-2.pdf'));
+  expect(output.getPage(0).getWidth()).toBe(150);
+  expect(outbound).toEqual([]);
+  expect(missing).toEqual([]);
+});
+
+test('releases preview canvases, workers and download URLs when files leave the workspace', async ({ page }) => {
+  await page.addInitScript(() => {
+    const tracked = {
+      workers: [] as string[],
+      revoked: [] as string[],
+      canvas: undefined as HTMLCanvasElement | undefined,
+    };
+    Object.assign(window, { tracked });
+    const urls = new WeakMap<Worker, string>();
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        urls.set(this, String(url));
+      }
+      terminate() {
+        tracked.workers.push(urls.get(this) ?? '');
+        super.terminate();
+      }
+    };
+    const revoke = URL.revokeObjectURL;
+    URL.revokeObjectURL = (url) => {
+      tracked.revoked.push(url);
+      revoke(url);
+    };
+  });
+  await english(page);
+  await selectTool(page, 'Rotate pages');
+  await page.locator('input[type=file]').setInputFiles(await pdf('source.pdf', [100, 200]));
+  const canvas = page.locator('.page-grid canvas').first();
+  await expect(canvas).toBeVisible();
+  await canvas.evaluate((item) => { (window as any).tracked.canvas = item; });
+  await page.getByRole('button', { name: 'Save rotated pages' }).click();
+  const link = page.getByRole('link', { name: 'Download', exact: true });
+  await expect(link).toBeVisible();
+  const url = await link.getAttribute('href');
+  await page.getByRole('button', { name: 'Remove source.pdf' }).click();
+  await expect(link).toHaveCount(0);
+  await page.waitForFunction((objectUrl) => {
+    const { workers, revoked, canvas } = (window as any).tracked;
+    return workers.some((url: string) => url.includes('engine.worker'))
+      && workers.some((url: string) => url.includes('pdf.worker'))
+      && revoked.includes(objectUrl)
+      && canvas.width === 0 && canvas.height === 0 && !canvas.isConnected;
+  }, url);
+});

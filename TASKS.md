@@ -1,0 +1,23 @@
+# แผนงาน / Implementation milestones
+
+- [x] ตรวจเวิร์กสเปซและ Bun 1.4.5 ที่ติดตั้งไว้ / Inspect workspace and installed Bun.
+- [x] ตั้งค่าโปรเจกต์และล็อกเวอร์ชัน / Scaffold and lock dependencies.
+- [x] พัฒนาและทดสอบเครื่องมือ PDF ทั้งแปดรายการ / Implement and test all eight PDF tools.
+- [x] ตรวจหน้าเว็บภาษาไทยและอังกฤษ ธีม และเมนูมือถือ / Verify Thai and English UI, theme and mobile navigation.
+- [x] ตรวจเว็บจริง ออฟไลน์ การยกเลิก และการคืนทรัพยากร / Verify browser flows, offline support, cancellation and resource cleanup.
+- [x] บิลด์สำหรับ `/pdf-studio/` ตรวจแอสเซ็ต และจัดทำเอกสาร / Build for `/pdf-studio/`, verify assets and document.
+- [x] เพิ่มเวิร์กโฟลว์ GitHub Actions ให้ทดสอบและส่งเฉพาะ `dist/` / Add a workflow that tests and deploys only `dist/`.
+- [x] ได้รับอนุมัติให้สร้างรีโพซิทอรีสาธารณะและเผยแพร่ / Approved to create the public repository and deploy.
+- [ ] ตรวจการรันบน GitHub Actions และ URL ที่เผยแพร่จริง / Verify the hosted workflow and live URL.
+
+## ผลการตรวจในเครื่อง / Local verification
+
+| Check | Result |
+| --- | --- |
+| `bun run test` | 5 ผ่าน / 5 passed |
+| `bun run build` | ผ่าน / Passed |
+| `bun run test:browser` | 8 ผ่านใน Chrome บน Windows / 8 passed in Chrome on Windows |
+
+ชุดทดสอบอ่าน PDF, PNG, JPEG และ ZIP ที่ดาวน์โหลดจริง ตรวจพาธและการแคชของ worker, ฟอนต์ไทยและแอสเซ็ต PDF.js รวมถึงประมวลผลหลังตัดการเชื่อมต่อ การทดสอบการลบไฟล์ตรวจการคืน Canvas, Worker และ URL ดาวน์โหลด
+
+The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.
