@@ -162,6 +162,30 @@ test('exports density and expected pixel dimensions in PNG and JPEG, then import
   expect(output.getPages().map((item) => item.getWidth())).toEqual([225, 450]);
 });
 
+test('converts only selected PDF pages, keeping their original page numbers', async ({ page }) => {
+  await english(page);
+  await selectTool(page, 'PDF to images');
+  await page.locator('input[type=file]').setInputFiles(await pdf('selected.pdf', [80, 100, 130, 170]));
+  const ranges = page.getByLabel('Page ranges');
+  const convert = page.getByRole('button', { name: 'Convert to images' });
+  await page.getByLabel('Resolution').selectOption('72');
+  await ranges.fill('2-5');
+  await convert.click();
+  await expect(page.getByRole('alert')).toContainText('Check the page ranges');
+
+  await ranges.fill('4, 2-3, 3');
+  await convert.click();
+  const zip = await JSZip.loadAsync(await download(page, 'selected-png.zip'));
+  expect(Object.keys(zip.files)).toEqual(['selected-page-4.png', 'selected-page-2.png', 'selected-page-3.png']);
+  const fourth = await zip.file('selected-page-4.png')!.async('nodebuffer');
+  expect(fourth.readUInt32BE(16)).toBe(170);
+
+  await ranges.fill('3');
+  await convert.click();
+  const third = await download(page, 'selected-page-3.png');
+  expect(third.readUInt32BE(16)).toBe(130);
+});
+
 test('cancels raster processing and allows a conversion retry', async ({ page }) => {
   await english(page);
   await selectTool(page, 'PDF to images');

@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { baseName, PdfError, type Dpi, type ImageFormat, type Output } from './model';
+import { baseName, parseRanges, PdfError, type Dpi, type ImageFormat, type Output } from './model';
 import { setImageDensity } from './image-density';
 import { runJob } from './worker-client';
 
@@ -65,15 +65,18 @@ export async function paintPage(
 }
 
 export async function exportImages(
-  document: PDFDocumentProxy, file: File, format: ImageFormat, dpi: Dpi,
+  document: PDFDocumentProxy, file: File, { format, dpi, ranges }: { format: ImageFormat; dpi: Dpi; ranges: string },
   signal: AbortSignal, progress: (value: number) => void,
 ): Promise<Output> {
+  const indices = ranges.trim()
+    ? [...new Set(parseRanges(ranges, document.numPages).flat())]
+    : Array.from({ length: document.numPages }, (_, index) => index);
   const canvas = window.document.createElement('canvas');
   const entries: Output[] = [];
   const name = baseName(file.name);
   const ext = format === 'jpeg' ? 'jpg' : 'png';
   try {
-    for (let index = 0; index < document.numPages; index++) {
+    for (const [position, index] of indices.entries()) {
       await paintPage(document, index, canvas, { dpi }, signal);
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob((image) => image ? resolve(image) : reject(new PdfError('canvas')), `image/${format}`, 0.94);
@@ -84,7 +87,7 @@ export async function exportImages(
         name: `${name}-page-${String(index + 1).padStart(String(document.numPages).length, '0')}.${ext}`,
         blob: await setImageDensity(blob, format, dpi),
       });
-      progress(0.9 * (index + 1) / document.numPages);
+      progress(0.9 * (position + 1) / indices.length);
     }
   } finally {
     canvas.width = canvas.height = 0;

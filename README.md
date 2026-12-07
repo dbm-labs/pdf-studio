@@ -11,7 +11,7 @@
 ## ใช้ทำอะไรได้บ้าง
 
 - **รวมและแยก PDF** — ลากเพื่อจัดลำดับไฟล์ก่อนรวม หรือระบุช่วงหน้า เช่น `1-3, 5` เพื่อแยกเป็น PDF สองไฟล์ใน ZIP
-- **แปลง PDF เป็นรูปภาพ** — บันทึกเป็น PNG หรือ JPEG ที่ 72, 150, 300 หรือ 600 DPI ถ้ามีหลายหน้าจะดาวน์โหลดเป็น ZIP
+- **แปลง PDF เป็นรูปภาพ** — ระบุช่วงหน้า เช่น `1-3, 5` หรือเว้นว่างเพื่อแปลงทุกหน้า เลือก PNG หรือ JPEG ที่ 72, 150, 300 หรือ 600 DPI ถ้าได้หลายรูปจะดาวน์โหลดเป็น ZIP
 - **แปลงรูปภาพเป็น PDF** — เลือกและจัดลำดับรูป PNG, JPEG, WebP, GIF, BMP หรือ AVIF โดยแต่ละรูปเป็นหนึ่งหน้า
 - **จัดการหน้าเอกสาร** — คลิกภาพขนาดย่อเพื่อดูแบบขยาย แล้วจัดเรียง ลบ หรือหมุนหน้าที่ต้องการ
 
@@ -24,7 +24,7 @@ Built for my wife. Shared with everyone.
 PDF Studio is a free Thai and English PDF toolkit with light and dark themes. It processes files on your device. [Open PDF Studio](https://dbm-labs.github.io/pdf-studio/)
 
 - Merge PDFs by dragging files into order, or split a PDF by ranges such as `1-3, 5`. Multiple output files are bundled as a ZIP.
-- Export pages to PNG or JPEG at 72, 150, 300 or 600 DPI, or combine PNG, JPEG, WebP, GIF, BMP and AVIF images into a PDF.
+- Export selected pages or the entire PDF to PNG or JPEG at 72, 150, 300 or 600 DPI. Combine PNG, JPEG, WebP, GIF, BMP and AVIF images into a PDF.
 - Preview, reorder, delete and rotate pages using thumbnails.
 - After the first online visit shows **Ready for offline use**, reopen the site in the same browser without an internet connection.
 

@@ -18,6 +18,7 @@ const th = {
   zoom: 'ดู {{name}} แบบขยาย', close: 'ปิดตัวอย่าง', rotateLeft: 'หมุน {{name}} ไปทางซ้าย', rotateRight: 'หมุน {{name}} ไปทางขวา',
   deletePage: 'ลบ {{name}}', restore: 'คืน {{name}}', deleted: 'จะถูกลบ',
   ranges: 'ช่วงหน้า', rangeHint: 'ระบุช่วงโดยคั่นด้วยเครื่องหมายจุลภาค เช่น 1-3, 5 โดยแต่ละช่วงจะได้ PDF หนึ่งไฟล์',
+  imageRangeHint: 'ระบุช่วงหน้า เช่น 1-3, 5 หรือเว้นว่างเพื่อแปลงทุกหน้า',
   format: 'รูปแบบภาพ', dpi: 'ความละเอียด', loading: 'กำลังอ่านเอกสาร…', processing: 'กำลังประมวลผล…',
   cancel: 'ยกเลิก', ready: 'ไฟล์พร้อมดาวน์โหลด', download: 'ดาวน์โหลด', otherTools: 'เครื่องมืออื่น ๆ',
   instructions: 'วิธีใช้งาน', stepPick: 'เลือกไฟล์จากอุปกรณ์', stepAdjust: 'ปรับตัวเลือกตามต้องการ', stepSave: 'ดาวน์โหลดไฟล์ที่ได้',
@@ -37,7 +38,7 @@ const th = {
   tool: {
     merge: { name: 'รวมไฟล์ PDF', description: 'รวม PDF หลายไฟล์เป็นเอกสารเดียว จัดลำดับได้ตามต้องการ', action: 'รวมไฟล์ PDF' },
     split: { name: 'แยกไฟล์ PDF', description: 'ดึงหน้าที่ต้องการออกมาเป็นไฟล์ PDF ตามช่วงหน้าที่ระบุ', action: 'แยกไฟล์ PDF' },
-    toImages: { name: 'PDF เป็นรูปภาพ', description: 'แปลงแต่ละหน้าของ PDF เป็น PNG หรือ JPEG แล้วเลือกความละเอียดที่ต้องการ', action: 'แปลงเป็นรูปภาพ' },
+    toImages: { name: 'PDF เป็นรูปภาพ', description: 'เลือกหน้าใน PDF เพื่อแปลงเป็น PNG หรือ JPEG ตามความละเอียดที่ต้องการ', action: 'แปลงเป็นรูปภาพ' },
     fromImages: { name: 'รูปภาพเป็น PDF', description: 'รวมรูปภาพจากอุปกรณ์เป็น PDF โดยจัดลำดับรูปได้ตามต้องการ', action: 'สร้างไฟล์ PDF' },
     reorder: { name: 'จัดเรียงหน้า', description: 'ลากหน้าเอกสารเพื่อจัดลำดับใหม่ก่อนบันทึก PDF', action: 'บันทึกลำดับหน้า' },
     delete: { name: 'ลบหน้าเอกสาร', description: 'เลือกหน้าที่ต้องการนำออก แล้วดาวน์โหลด PDF ที่เหลือ', action: 'บันทึกไฟล์ PDF' },
@@ -63,6 +64,7 @@ const en: typeof th = {
   zoom: 'Enlarge {{name}}', close: 'Close preview', rotateLeft: 'Rotate {{name}} left', rotateRight: 'Rotate {{name}} right',
   deletePage: 'Delete {{name}}', restore: 'Restore {{name}}', deleted: 'Marked for deletion',
   ranges: 'Page ranges', rangeHint: 'Separate ranges with commas, e.g. 1-3, 5. Each range produces one PDF.',
+  imageRangeHint: 'Enter ranges such as 1-3, 5, or leave blank to convert every page.',
   format: 'Image format', dpi: 'Resolution', loading: 'Reading document…', processing: 'Processing…',
   cancel: 'Cancel', ready: 'Your file is ready', download: 'Download', otherTools: 'Other tools',
   instructions: 'How it works', stepPick: 'Choose files from your device', stepAdjust: 'Adjust the options', stepSave: 'Download the result',
@@ -82,7 +84,7 @@ const en: typeof th = {
   tool: {
     merge: { name: 'Merge PDF', description: 'Combine several PDFs into one document in the order you choose.', action: 'Merge PDFs' },
     split: { name: 'Split PDF', description: 'Extract the pages you need into separate PDFs by entering page ranges.', action: 'Split PDF' },
-    toImages: { name: 'PDF to images', description: 'Convert every PDF page to PNG or JPEG at your chosen resolution.', action: 'Convert to images' },
+    toImages: { name: 'PDF to images', description: 'Convert selected pages or the whole PDF to PNG or JPEG at your chosen resolution.', action: 'Convert to images' },
     fromImages: { name: 'Images to PDF', description: 'Combine images from your device into a PDF in the order you choose.', action: 'Create PDF' },
     reorder: { name: 'Reorder pages', description: 'Drag pages into a new order and save the updated PDF.', action: 'Save page order' },
     delete: { name: 'Delete pages', description: 'Choose which pages to remove and download the remaining pages as a PDF.', action: 'Save PDF' },

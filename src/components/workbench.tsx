@@ -139,7 +139,7 @@ export function Workbench({ tool }: { tool: Tool }) {
     try {
       let output: Output;
       if (tool === 'toImages' && single && pdf) {
-        output = await exportImages(pdf, single, format, dpi, signal, report);
+        output = await exportImages(pdf, single, { format, dpi, ranges }, signal, report);
       } else {
         let request: WorkerJob;
         if (tool === 'merge' || tool === 'fromImages') {
@@ -230,11 +230,11 @@ export function Workbench({ tool }: { tool: Tool }) {
       </SortableGroup>
 
       {loading && <p className="loading-line" role="status"><LoaderCircle size={17} className="spin" />{t('loading')}</p>}
-      {pdf && tool === 'split' && <div className="settings">
+      {pdf && (tool === 'split' || tool === 'toImages') && <div className="settings">
         <label htmlFor="ranges">{t('ranges')}</label>
         <input id="ranges" value={ranges} placeholder="1-3, 5" disabled={active} aria-describedby="range-hint"
           onChange={(event) => { invalidate(); setRanges(event.target.value); }} />
-        <p id="range-hint">{t('rangeHint')}</p>
+        <p id="range-hint">{t(tool === 'split' ? 'rangeHint' : 'imageRangeHint')}</p>
       </div>}
       {pdf && tool === 'toImages' && <div className="settings settings-row">
         <label>{t('format')}<select value={format} disabled={active}
