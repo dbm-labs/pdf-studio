@@ -31,6 +31,7 @@ export function Workbench({ tool }: { tool: Tool }) {
   const [format, setFormat] = useState<ImageFormat>('png');
   const [dpi, setDpi] = useState<Dpi>(150);
   const [ranges, setRanges] = useState('');
+  const [combineSplit, setCombineSplit] = useState(false);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Page>();
@@ -166,7 +167,7 @@ export function Workbench({ tool }: { tool: Tool }) {
           request = { kind: tool, files: files.map(({ file }) => file) };
         } else if (tool === 'split' && single && pdf) {
           parseRanges(ranges, pdf.numPages);
-          request = { kind: 'split', file: single, ranges };
+          request = { kind: 'split', file: single, ranges, combine: combineSplit };
         } else if (single && pdf) {
           request = { kind: 'edit', file: single, pages };
         } else {
@@ -255,6 +256,15 @@ export function Workbench({ tool }: { tool: Tool }) {
         <input id="ranges" value={ranges} placeholder="1-3, 5" disabled={active} aria-describedby="range-hint"
           aria-invalid={!selection} onChange={(event) => updateRanges(event.target.value)} />
         <p id="range-hint">{t(tool === 'split' ? 'rangeHint' : 'imageRangeHint')}</p>
+      </div>}
+      {pdf && tool === 'split' && <div className="settings">
+        <label htmlFor="split-output">{t('splitOutput')}</label>
+        <select id="split-output" value={combineSplit ? 'single' : 'separate'} disabled={active} aria-describedby="split-output-hint"
+          onChange={(event) => { invalidate(); setCombineSplit(event.target.value === 'single'); }}>
+          <option value="separate">{t('splitSeparate')}</option>
+          <option value="single">{t('splitSingle')}</option>
+        </select>
+        <p id="split-output-hint">{t(combineSplit ? 'splitSingleHint' : 'splitSeparateHint')}</p>
       </div>}
       {pdf && tool === 'toImages' && <div className="settings settings-row">
         <label>{t('format')}<select value={format} disabled={active}

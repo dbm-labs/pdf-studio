@@ -20,4 +20,4 @@
 
 ชุดทดสอบอ่าน PDF, PNG, JPEG และ ZIP ที่ดาวน์โหลดจริง ตรวจพาธและการแคชของ worker, ฟอนต์ไทยและแอสเซ็ต PDF.js รวมถึงประมวลผลหลังตัดการเชื่อมต่อ การทดสอบการลบไฟล์ตรวจการคืน Canvas, Worker และ URL ดาวน์โหลด
 
-The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, thumbnail selection for splitting and image export, original page numbering in exported images, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.
+The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, thumbnail selection for splitting and image export, saving noncontiguous pages to one PDF, original page numbering in exported images, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.

@@ -74,14 +74,16 @@ export async function processJob(job: WorkerJob, progress: (value: number) => vo
   const name = baseName(job.file.name);
   if (job.kind === 'split') {
     const ranges = parseRanges(job.ranges, source.getPageCount());
+    const groups = job.combine ? [[...new Set(ranges.flat())]] : ranges;
     const entries: Output[] = [];
-    for (const [position, indices] of ranges.entries()) {
+    for (const [position, indices] of groups.entries()) {
       const document = await PDFDocument.create();
       const pages = await document.copyPages(source, indices);
       for (const page of pages) document.addPage(page);
-      const suffix = indices.length === 1 ? `${indices[0] + 1}` : `${indices[0] + 1}-${indices.at(-1)! + 1}`;
-      entries.push(pdfOutput(`${name}-${position + 1}-pages-${suffix}.pdf`, await document.save()));
-      progress(0.85 * (position + 1) / ranges.length);
+      const suffix = indices.length === 1 ? indices[0] + 1 : `${indices[0] + 1}-${indices.at(-1)! + 1}`;
+      const filename = job.combine ? `${name}-selected-pages.pdf` : `${name}-${position + 1}-pages-${suffix}.pdf`;
+      entries.push(pdfOutput(filename, await document.save()));
+      progress(0.85 * (position + 1) / groups.length);
     }
     return entries.length === 1
       ? entries[0]

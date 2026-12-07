@@ -226,6 +226,12 @@ test('selects thumbnails for image export and splitting without entering page nu
         const split = await PDFDocument.load(await zip.file(name)!.async('uint8array'));
         expect(split.getPages().map((item) => item.getWidth())).toEqual([position === 0 ? 130 : 80]);
       }
+      await page.getByLabel('Output files').selectOption('single');
+      await expect(ranges).toHaveValue('3, 1');
+      await expect(page.getByRole('link', { name: 'Download', exact: true })).toHaveCount(0);
+      await page.getByRole('region', { name: 'Workspace' }).getByRole('button', { name: 'Split PDF', exact: true }).click();
+      const combined = await PDFDocument.load(await download(page, 'thumbnails-selected-pages.pdf'));
+      expect(combined.getPages().map((item) => item.getWidth())).toEqual([130, 80]);
       await page.setViewportSize({ width: 390, height: 780 });
       await expect(third).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -278,6 +284,7 @@ test('loads and processes offline under the Pages prefix with no document reques
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await selectTool(page, 'Split PDF');
   await page.locator('input[type=file]').setInputFiles(await pdf('offline-input.pdf', [72, 150]));
+  await page.getByRole('button', { name: 'Select Page 1', exact: true }).scrollIntoViewIfNeeded();
   await expect(page.locator('.page-grid canvas').first()).toBeVisible();
   await page.getByLabel('Page ranges').fill('2');
   await page.getByRole('main').getByRole('button', { name: 'Split PDF', exact: true }).first().click();

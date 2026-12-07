@@ -36,7 +36,7 @@ test('merges real PDFs in input order and reports progress', async () => {
   expect(progress).toEqual([0.425, 0.85]);
 });
 
-test('splits into ordered real PDFs and handles single-range output', async () => {
+test('splits ranges and can combine noncontiguous pages in selection order', async () => {
   const file = await fixture('sample.pdf', [100, 200, 300]);
   const output = await processJob({ kind: 'split', file, ranges: '2-3, 1' }, noop);
   const archive = await JSZip.loadAsync(await output.blob.arrayBuffer());
@@ -45,6 +45,10 @@ test('splits into ordered real PDFs and handles single-range output', async () =
   expect(archive.file('sample-2-pages-1.pdf')).toBeTruthy();
   const single = await processJob({ kind: 'split', file, ranges: '1' }, noop);
   expect(single.blob.type).toBe('application/pdf');
+  const combined = await processJob({ kind: 'split', file, ranges: '3, 1, 3', combine: true }, noop);
+  const selected = await PDFDocument.load(await combined.blob.arrayBuffer());
+  expect(combined.name).toBe('sample-selected-pages.pdf');
+  expect(selected.getPages().map((page) => page.getWidth())).toEqual([300, 100]);
 });
 
 test('edits order, deletes, and adds rotation to existing rotation', async () => {

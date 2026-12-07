@@ -7,7 +7,7 @@ export type Output = { name: string; blob: Blob };
 
 export type WorkerJob =
   | { kind: 'merge' | 'fromImages'; files: File[] }
-  | { kind: 'split'; file: File; ranges: string }
+  | { kind: 'split'; file: File; ranges: string; combine?: boolean }
   | { kind: 'edit'; file: File; pages: Page[] }
   | { kind: 'zip'; name: string; entries: Output[] };
 
