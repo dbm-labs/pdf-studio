@@ -5,7 +5,8 @@ export type Dpi = 72 | 150 | 300 | 600;
 export type Page = { index: number; rotation: number; deleted: boolean };
 export type Output = { name: string; blob: Blob };
 export type SignaturePosition = 'bottomRight' | 'bottomLeft' | 'topRight' | 'topLeft';
-export type SignatureImage = { file: File; index: number; position: SignaturePosition };
+export type SignatureRect = { x: number; y: number; width: number; height: number };
+export type SignatureImage = { file: File; index: number; position: SignaturePosition; placement?: SignatureRect };
 export type SigningCertificate = { file: File; password: string };
 
 export type WorkerJob =

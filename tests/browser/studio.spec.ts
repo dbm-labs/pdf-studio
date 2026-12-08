@@ -259,6 +259,9 @@ test('signs with an RSA P12 offline, optionally stamps an image, and verifies th
   const certificate = forge.pkcs12.toPkcs12Asn1(key, [cert], password, { algorithm: 'aes256' });
   const p12 = { name: 'test-only.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from(forge.asn1.toDer(certificate).getBytes(), 'binary') };
   const source = await pdf('unsigned.pdf', [180, 200], 140, 90);
+  const cropped = await PDFDocument.load(source.buffer);
+  cropped.getPage(1).setCropBox(12, 8, 170, 120);
+  source.buffer = Buffer.from(await cropped.save());
   const save = page.getByRole('button', { name: 'Save signed PDF' });
 
   await english(page);
@@ -284,6 +287,47 @@ test('signs with an RSA P12 offline, optionally stamps an image, and verifies th
   await save.click();
   const imageOnly = await download(page, 'unsigned-signed.pdf');
   expect((await PDFDocument.load(imageOnly)).getForm().getFields()).toHaveLength(0);
+
+  const preview = page.locator('.signature-page-preview');
+  const moveSignature = page.getByRole('button', { name: 'Move signature image' });
+  const resizeSignature = page.getByRole('button', { name: 'Resize signature image' });
+  await expect(moveSignature).toBeVisible();
+  await preview.evaluate((item) => item.scrollIntoView({ block: 'center' }));
+  const board = (await preview.boundingBox())!;
+  const initial = (await moveSignature.boundingBox())!;
+  await page.mouse.move(initial.x + initial.width / 2, initial.y + initial.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(initial.x + initial.width / 2 + board.width * 0.22,
+    initial.y + initial.height / 2 + board.height * 0.20, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByLabel('Image placement')).toHaveValue('custom');
+  const moved = (await moveSignature.boundingBox())!;
+  expect((moved.x - initial.x) / board.width).toBeCloseTo(0.22, 2);
+  expect((moved.y - initial.y) / board.height).toBeCloseTo(0.20, 2);
+  await moveSignature.press('ArrowLeft');
+  expect(((await moveSignature.boundingBox())!.x - moved.x) / board.width).toBeCloseTo(-0.01, 3);
+  await moveSignature.press('ArrowRight');
+  const handle = (await resizeSignature.boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 + moved.width * 0.45,
+    handle.y + handle.height / 2 + moved.height * 0.45, { steps: 8 });
+  await page.mouse.up();
+  const resized = (await moveSignature.boundingBox())!;
+  expect(resized.width / moved.width).toBeCloseTo(1.45, 1);
+  expect(resized.width / resized.height).toBeCloseTo(160 / 60, 1);
+  const placement = {
+    x: (resized.x - board.x) / board.width, y: (resized.y - board.y) / board.height,
+    width: resized.width / board.width, height: resized.height / board.height,
+  };
+  await preview.screenshot({ path: testInfo.outputPath('signature-placement.png') });
+  await page.setViewportSize({ width: 390, height: 780 });
+  const mobilePage = (await preview.boundingBox())!;
+  const mobileSignature = (await moveSignature.boundingBox())!;
+  expect(mobileSignature.width / mobilePage.width).toBeCloseTo(placement.width, 2);
+  expect((mobileSignature.x - mobilePage.x) / mobilePage.width).toBeCloseTo(placement.x, 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.getByLabel('Certificate file (.p12 or .pfx)').setInputFiles(p12);
   const passphrase = page.getByLabel('Certificate password');
@@ -319,9 +363,25 @@ test('signs with an RSA P12 offline, optionally stamps an image, and verifies th
   await page.getByRole('button', { name: 'Enlarge Page 2' }).click();
   const canvas = page.getByRole('dialog').locator('canvas');
   await expect(canvas).toBeVisible();
-  const pixel = await canvas.evaluate((item: HTMLCanvasElement) => Array.from(item.getContext('2d')!
-    .getImageData(Math.round(item.width * 0.2), Math.round(item.height * 0.07), 1, 1).data));
-  expect(pixel).toEqual([217, 35, 135, 255]);
+  const actual = await canvas.evaluate((item: HTMLCanvasElement) => {
+    const { width, height } = item;
+    const pixels = item.getContext('2d')!.getImageData(0, 0, width, height).data;
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const offset = (y * width + x) * 4;
+        if (pixels[offset] !== 217 || pixels[offset + 1] !== 35 || pixels[offset + 2] !== 135) continue;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    }
+    return { x: left / width, y: top / height, width: (right + 1 - left) / width, height: (bottom + 1 - top) / height };
+  });
+  for (const side of ['x', 'y', 'width', 'height'] as const) {
+    expect(actual[side]).toBeCloseTo(placement[side], 2);
+  }
   await page.getByRole('dialog').screenshot({ path: testInfo.outputPath('signed-page.png') });
 
   await page.keyboard.press('Escape');

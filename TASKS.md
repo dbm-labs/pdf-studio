@@ -22,4 +22,4 @@
 
 The browser suite checks actual PDF, PNG, JPEG and ZIP downloads, thumbnail selection for splitting and image export, saving noncontiguous pages to one PDF, original page numbering in exported images, assets under the Pages prefix, offline processing, and cleanup of canvases, workers and download URLs.
 
-การทดสอบเซ็น PDF ตรวจ SHA-256 และลายเซ็น RSA จากไฟล์ดาวน์โหลดจริงขณะออฟไลน์ และตรวจตำแหน่งรูปลายเซ็นบนหน้าที่หมุนแล้ว / The offline signing test verifies the PDF digest and RSA signature and checks the rendered stamp position on a rotated page.
+การทดสอบเซ็น PDF ตรวจ SHA-256 และลายเซ็น RSA จากไฟล์ดาวน์โหลดจริงขณะออฟไลน์ และเทียบตำแหน่งกับขนาดรูปลายเซ็นหลังลากบนหน้าที่หมุนและครอป / The offline signing test verifies the PDF digest and RSA signature and compares the rendered stamp with its dragged and resized preview on a cropped, rotated page.

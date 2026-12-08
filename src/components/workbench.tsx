@@ -174,7 +174,7 @@ export function Workbench({ tool }: { tool: Tool }) {
         } else if (tool === 'sign' && single && pdf) {
           request = {
             kind: 'sign', file: single,
-            image: signing.image && { file: signing.image, index: signing.page - 1, position: signing.position },
+            image: signing.image && { file: signing.image, index: signing.page - 1, position: signing.position, placement: signing.placement },
             certificate: signing.certificate && { file: signing.certificate, password: signing.password },
           };
           setSigning((current) => ({ ...current, password: '' }));
@@ -287,7 +287,7 @@ export function Workbench({ tool }: { tool: Tool }) {
           {resolutions.map((resolution) => <option value={resolution} key={resolution}>{resolution} DPI</option>)}
         </select></label>
       </div>}
-      {pdf && tool === 'sign' && <SignatureSettings settings={signing} pageCount={pdf.numPages} disabled={active}
+      {pdf && tool === 'sign' && <SignatureSettings settings={signing} document={pdf} disabled={active}
         onChange={(update: Partial<SigningSettings>) => { invalidate(); setSigning((current) => ({ ...current, ...update })); }} />}
       {tool !== 'preview' && <div className="process-row">
         <Button onClick={() => void process()} disabled={!canRun || active}>{t(`tool.${tool}.action`)}</Button>

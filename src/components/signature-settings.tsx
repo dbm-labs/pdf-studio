@@ -1,7 +1,8 @@
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { SignaturePosition } from '../pdf/model';
-import { ImageThumbnail } from './thumbnails';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
+import type { SignaturePosition, SignatureRect } from '../pdf/model';
+import { SignaturePlacement } from './signature-placement';
 import { Button } from './ui/button';
 
 const positions: SignaturePosition[] = ['bottomRight', 'bottomLeft', 'topRight', 'topLeft'];
@@ -12,14 +13,16 @@ export type SigningSettings = {
   password: string;
   page: number;
   position: SignaturePosition;
+  placement?: SignatureRect;
 };
 
 export const initialSigningSettings: SigningSettings = { password: '', page: 1, position: 'bottomRight' };
 
-export function SignatureSettings({ settings, pageCount, disabled, onChange }: {
-  settings: SigningSettings; pageCount: number; disabled: boolean; onChange: (update: Partial<SigningSettings>) => void;
+export function SignatureSettings({ settings, document, disabled, onChange }: {
+  settings: SigningSettings; document: PDFDocumentProxy; disabled: boolean; onChange: (update: Partial<SigningSettings>) => void;
 }) {
   const { t } = useTranslation();
+  const validPage = Number.isInteger(settings.page) && settings.page >= 1 && settings.page <= document.numPages;
   return <div className="settings signature-settings">
     <p>{t('signatureHint')}</p>
     {([
@@ -29,13 +32,13 @@ export function SignatureSettings({ settings, pageCount, disabled, onChange }: {
       <label htmlFor={`signing-${key}`}>{t(label)}</label>
       <input id={`signing-${key}`} type="file" disabled={disabled} accept={accept} onChange={(event) => {
         const file = event.currentTarget.files?.[0];
-        if (file) onChange(key === 'certificate' ? { certificate: file, password: '' } : { image: file });
+        if (file) onChange(key === 'certificate' ? { certificate: file, password: '' } : { image: file, placement: undefined });
         event.currentTarget.value = '';
       }} />
       {settings[key] && <div className="signature-file-row">
         <p>{settings[key].name}</p>
         <Button variant="ghost" size="icon" disabled={disabled} aria-label={t('remove', { name: settings[key].name })}
-          onClick={() => onChange(key === 'certificate' ? { certificate: undefined, password: '' } : { image: undefined })}>
+          onClick={() => onChange(key === 'certificate' ? { certificate: undefined, password: '' } : { image: undefined, placement: undefined })}>
           <X size={16} />
         </Button>
       </div>}
@@ -44,19 +47,22 @@ export function SignatureSettings({ settings, pageCount, disabled, onChange }: {
         <input id="certificate-password" type="password" value={settings.password} disabled={disabled} autoComplete="off"
           onChange={(event) => onChange({ password: event.target.value })} />
       </div>}
-      {key === 'image' && settings.image && <div className="signature-image-preview"><ImageThumbnail file={settings.image} /></div>}
     </div>)}
     {settings.image && <div className="settings-row">
       <label>{t('signaturePage')}
-        <input type="number" min={1} max={pageCount} step={1} value={settings.page || ''} disabled={disabled}
-          onChange={(event) => onChange({ page: Number(event.target.value) })} />
+        <input type="number" min={1} max={document.numPages} step={1} value={settings.page || ''} disabled={disabled}
+          onChange={(event) => onChange({ page: Number(event.target.value), placement: undefined })} />
       </label>
       <label>{t('signaturePosition')}
-        <select value={settings.position} disabled={disabled}
-          onChange={(event) => onChange({ position: event.target.value as SignaturePosition })}>
+        <select value={settings.placement ? 'custom' : settings.position} disabled={disabled}
+          onChange={(event) => onChange({ position: event.target.value as SignaturePosition, placement: undefined })}>
+          {settings.placement && <option value="custom" disabled>{t('signatureCustom')}</option>}
           {positions.map((position) => <option key={position} value={position}>{t(`signaturePositions.${position}`)}</option>)}
         </select>
       </label>
     </div>}
+    {settings.image && validPage && <SignaturePlacement key={settings.page} document={document}
+      index={settings.page - 1} file={settings.image} position={settings.position} placement={settings.placement}
+      disabled={disabled} onChange={(placement) => onChange({ placement })} />}
   </div>;
 }

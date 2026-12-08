@@ -221,9 +221,23 @@ button:disabled { cursor: default; opacity: .48; }
 .signature-file-row { display: flex; gap: 6px; align-items: center; width: min(100%, 320px); }
 .signature-file-row p { flex: 1; overflow-wrap: anywhere; }
 .signature-password { margin-top: 5px; }
-.signature-image-preview { width: 136px; height: 54px; background: var(--background); border: 1px solid var(--border); border-radius: 8px; }
-.signature-image-preview .thumbnail { width: 100%; height: 100%; }
 .signature-settings .settings-row input[type="number"] { width: 86px; }
+.signature-placement h2 { font-size: 15px; font-weight: 750; }
+.signature-preview-area {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin-top: 8px; padding: 16px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--background);
+}
+.signature-page-preview { position: relative; max-width: 100%; background: white; box-shadow: 0 2px 9px #0002; }
+.signature-page-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.signature-overlay { position: absolute; }
+.signature-move, .signature-resize { touch-action: none; user-select: none; }
+.signature-move { display: block; width: 100%; height: 100%; cursor: grab; outline: 1px dashed #6546df; }
+.signature-move:active { cursor: grabbing; }
+.signature-move img { width: 100%; height: 100%; pointer-events: none; }
+.signature-resize {
+  position: absolute; bottom: 0; right: 0; transform: translate(50%, 50%); display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 7px; border: 2px solid white; background: #6546df; color: white; cursor: nwse-resize;
+}
 .process-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .loading-line, .progress-panel, .result, .error, .notice { margin-top: 12px; font-size: 13px; }
 .loading-line { display: flex; align-items: center; gap: 8px; color: var(--muted); }
