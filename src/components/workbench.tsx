@@ -8,6 +8,7 @@ import { exportImages, openPdf } from '../pdf/render';
 import { runJob } from '../pdf/worker-client';
 import { arrayMove, MoveButtons, SortableGroup, SortableItem } from './sortable';
 import { ImageThumbnail, PdfThumbnail, PreviewDialog } from './thumbnails';
+import { initialSigningSettings, SignatureSettings, type SigningSettings } from './signature-settings';
 import { Button, buttonVariants } from './ui/button';
 
 type FileEntry = { id: string; file: File };
@@ -32,6 +33,7 @@ export function Workbench({ tool }: { tool: Tool }) {
   const [dpi, setDpi] = useState<Dpi>(150);
   const [ranges, setRanges] = useState('');
   const [combineSplit, setCombineSplit] = useState(false);
+  const [signing, setSigning] = useState(initialSigningSettings);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [preview, setPreview] = useState<Page>();
@@ -99,6 +101,7 @@ export function Workbench({ tool }: { tool: Tool }) {
     setPdf(undefined);
     setPages([]);
     setRanges('');
+    setSigning(initialSigningSettings);
     setPreview(undefined);
     setChunk(0);
     setLoading(false);
@@ -168,6 +171,13 @@ export function Workbench({ tool }: { tool: Tool }) {
         } else if (tool === 'split' && single && pdf) {
           parseRanges(ranges, pdf.numPages);
           request = { kind: 'split', file: single, ranges, combine: combineSplit };
+        } else if (tool === 'sign' && single && pdf) {
+          request = {
+            kind: 'sign', file: single,
+            image: signing.image && { file: signing.image, index: signing.page - 1, position: signing.position },
+            certificate: signing.certificate && { file: signing.certificate, password: signing.password },
+          };
+          setSigning((current) => ({ ...current, password: '' }));
         } else if (single && pdf) {
           request = { kind: 'edit', file: single, pages };
         } else {
@@ -194,7 +204,8 @@ export function Workbench({ tool }: { tool: Tool }) {
     addFiles(event.dataTransfer.files);
   }
 
-  const canRun = tool === 'merge' ? files.length >= 2 : multi ? files.length > 0 : Boolean(pdf);
+  const canRun = tool === 'merge' ? files.length >= 2 : multi ? files.length > 0
+    : Boolean(pdf && (tool !== 'sign' || signing.certificate || signing.image));
   const shown = pages.slice(chunk * chunkSize, (chunk + 1) * chunkSize);
   const pageIds = shown.map((page) => String(page.index));
   const fileSort = multi && files.length > 1;
@@ -276,6 +287,8 @@ export function Workbench({ tool }: { tool: Tool }) {
           {resolutions.map((resolution) => <option value={resolution} key={resolution}>{resolution} DPI</option>)}
         </select></label>
       </div>}
+      {pdf && tool === 'sign' && <SignatureSettings settings={signing} pageCount={pdf.numPages} disabled={active}
+        onChange={(update: Partial<SigningSettings>) => { invalidate(); setSigning((current) => ({ ...current, ...update })); }} />}
       {tool !== 'preview' && <div className="process-row">
         <Button onClick={() => void process()} disabled={!canRun || active}>{t(`tool.${tool}.action`)}</Button>
         {active && <Button variant="outline" onClick={() => job.current?.abort()}>{t('cancel')}</Button>}

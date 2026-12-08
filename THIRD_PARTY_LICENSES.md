@@ -7,6 +7,8 @@ Resolved versions are recorded in `bun.lock`. The build copies the browser packa
 | Package | License |
 | --- | --- |
 | React, React DOM, dnd-kit, i18next, react-i18next, Zustand, pdf-lib, Tailwind CSS | MIT |
+| `@signpdf` packages, Buffer | MIT |
+| node-forge | BSD-3-Clause OR GPL-2.0. The BSD option is used here. |
 | JSZip | MIT OR GPL-3.0-or-later. The MIT option is used here. |
 | PDF.js (`pdfjs-dist`) and Class Variance Authority | Apache-2.0 |
 | Lucide React | ISC, with additional notices in the package license |

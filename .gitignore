@@ -11,6 +11,8 @@ playwright/.cache/
 .env*
 *.key
 *.pem
+*.p12
+*.pfx
 *.pdf
 *.zip
 

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { createHash, generateKeyPairSync, verify } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import JSZip from 'jszip';
+import forge from 'node-forge';
 import { degrees, PDFDocument, rgb } from 'pdf-lib';
 
 async function pdf(name: string, widths: number[], height = 90, rotation = 0) {
@@ -238,6 +240,98 @@ test('selects thumbnails for image export and splitting without entering page nu
       await page.screenshot({ path: testInfo.outputPath('selected-pages-mobile.png'), fullPage: true });
     }
   }
+});
+
+test('signs with an RSA P12 offline, optionally stamps an image, and verifies the detached signature', async ({ page, context, baseURL }, testInfo) => {
+  const hosted = new URL(baseURL!).protocol === 'https:';
+  if (hosted) test.setTimeout(120_000);
+  const password = 'test-only-p12-passphrase';
+  const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const key = forge.pki.privateKeyFromPem(pair.privateKey.export({ type: 'pkcs1', format: 'pem' }).toString());
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = forge.pki.publicKeyFromPem(pair.publicKey.export({ type: 'spki', format: 'pem' }).toString());
+  cert.serialNumber = '01';
+  cert.validity.notBefore = new Date(Date.now() - 86_400_000);
+  cert.validity.notAfter = new Date(Date.now() + 86_400_000);
+  cert.setSubject([{ name: 'commonName', value: 'PDF Studio test certificate' }]);
+  cert.setIssuer(cert.subject.attributes);
+  cert.sign(key, forge.md.sha256.create());
+  const certificate = forge.pkcs12.toPkcs12Asn1(key, [cert], password, { algorithm: 'aes256' });
+  const p12 = { name: 'test-only.p12', mimeType: 'application/x-pkcs12', buffer: Buffer.from(forge.asn1.toDer(certificate).getBytes(), 'binary') };
+  const source = await pdf('unsigned.pdf', [180, 200], 140, 90);
+  const save = page.getByRole('button', { name: 'Save signed PDF' });
+
+  await english(page);
+  await expect(page.getByText('Ready for offline use')).toBeVisible({ timeout: hosted ? 90_000 : 10_000 });
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await context.setOffline(true);
+  await selectTool(page, 'Sign PDF');
+  await page.locator('input[type=file]').first().setInputFiles(source);
+  await expect(save).toBeDisabled();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 60;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#d92387';
+    context.fillRect(0, 0, 160, 60);
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  const signature = { name: 'signature.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') };
+  await page.getByLabel('Signature image (PNG or JPEG)').setInputFiles(signature);
+  await page.getByLabel('Image page').fill('2');
+  await page.getByLabel('Image placement').selectOption('topLeft');
+  await save.click();
+  const imageOnly = await download(page, 'unsigned-signed.pdf');
+  expect((await PDFDocument.load(imageOnly)).getForm().getFields()).toHaveLength(0);
+
+  await page.getByLabel('Certificate file (.p12 or .pfx)').setInputFiles(p12);
+  const passphrase = page.getByLabel('Certificate password');
+  await passphrase.fill('wrong password');
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Could not use the certificate');
+  await expect(passphrase).toHaveValue('');
+  await passphrase.fill(password);
+  await save.click();
+  const signed = await download(page, 'unsigned-signed.pdf');
+  expect((await PDFDocument.load(signed)).getForm().getFields()).toHaveLength(1);
+  const range = /\/ByteRange\s*\[0\s+(\d+)\s+(\d+)\s+(\d+)\]/.exec(signed.toString('latin1'))!;
+  const [start, end, tail] = range.slice(1).map(Number);
+  expect(end + tail).toBe(signed.length);
+  const content = Buffer.concat([signed.subarray(0, start), signed.subarray(end)]);
+  const cms = Buffer.from(signed.toString('ascii', start + 1, end - 1), 'hex');
+  const envelope = forge.asn1.fromDer(cms.toString('binary'), { parseAllBytes: false });
+  const signer = envelope.value[1].value[0].value.at(-1).value[0].value;
+  const attrs = signer[3].value;
+  const digest = attrs.find((attr) => forge.asn1.derToOid(attr.value[0].value) === forge.pki.oids.messageDigest);
+  expect(Buffer.from(digest.value[1].value[0].value, 'binary')).toEqual(createHash('sha256').update(content).digest());
+  const attrSet = forge.asn1.create(forge.asn1.Class.UNIVERSAL, forge.asn1.Type.SET, true, attrs);
+  expect(verify('sha256', Buffer.from(forge.asn1.toDer(attrSet).getBytes(), 'binary'), pair.publicKey,
+    Buffer.from(signer[5].value, 'binary'))).toBe(true);
+
+  await page.locator('input[type=file]').first().setInputFiles({ ...source, buffer: signed });
+  await page.getByLabel('Signature image (PNG or JPEG)').setInputFiles(signature);
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('already has a digital signature');
+
+  await selectTool(page, 'Preview PDF');
+  await page.locator('input[type=file]').setInputFiles({ ...source, buffer: signed });
+  await page.getByRole('button', { name: 'Enlarge Page 2' }).click();
+  const canvas = page.getByRole('dialog').locator('canvas');
+  await expect(canvas).toBeVisible();
+  const pixel = await canvas.evaluate((item: HTMLCanvasElement) => Array.from(item.getContext('2d')!
+    .getImageData(Math.round(item.width * 0.2), Math.round(item.height * 0.07), 1, 1).data));
+  expect(pixel).toEqual([217, 35, 135, 255]);
+  await page.getByRole('dialog').screenshot({ path: testInfo.outputPath('signed-page.png') });
+
+  await page.keyboard.press('Escape');
+  await selectTool(page, 'Sign PDF');
+  await page.locator('input[type=file]').first().setInputFiles(source);
+  await page.getByLabel('Certificate file (.p12 or .pfx)').setInputFiles(p12);
+  await passphrase.fill(password);
+  await save.click();
+  const certificateOnly = await download(page, 'unsigned-signed.pdf');
+  expect((await PDFDocument.load(certificateOnly)).getForm().getFields()).toHaveLength(1);
 });
 
 test('cancels raster processing and allows a conversion retry', async ({ page }) => {

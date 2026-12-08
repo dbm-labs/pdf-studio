@@ -1,14 +1,18 @@
 export type EditTool = 'reorder' | 'delete' | 'rotate';
-export type Tool = 'merge' | 'split' | 'toImages' | 'fromImages' | EditTool | 'preview';
+export type Tool = 'merge' | 'split' | 'toImages' | 'fromImages' | EditTool | 'preview' | 'sign';
 export type ImageFormat = 'png' | 'jpeg';
 export type Dpi = 72 | 150 | 300 | 600;
 export type Page = { index: number; rotation: number; deleted: boolean };
 export type Output = { name: string; blob: Blob };
+export type SignaturePosition = 'bottomRight' | 'bottomLeft' | 'topRight' | 'topLeft';
+export type SignatureImage = { file: File; index: number; position: SignaturePosition };
+export type SigningCertificate = { file: File; password: string };
 
 export type WorkerJob =
   | { kind: 'merge' | 'fromImages'; files: File[] }
   | { kind: 'split'; file: File; ranges: string; combine?: boolean }
   | { kind: 'edit'; file: File; pages: Page[] }
+  | { kind: 'sign'; file: File; image?: SignatureImage; certificate?: SigningCertificate }
   | { kind: 'zip'; name: string; entries: Output[] };
 
 export class PdfError extends Error {

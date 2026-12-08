@@ -214,6 +214,16 @@ button:disabled { cursor: default; opacity: .48; }
 }
 .settings-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .settings-row select { width: 132px; }
+.signature-settings { display: grid; gap: 12px; }
+.signature-file { min-width: 0; }
+.signature-file input[type="file"] { font-size: 12px; }
+.signature-file input::file-selector-button { margin-right: 8px; color: var(--accent-text); font-weight: 700; cursor: pointer; }
+.signature-file-row { display: flex; gap: 6px; align-items: center; width: min(100%, 320px); }
+.signature-file-row p { flex: 1; overflow-wrap: anywhere; }
+.signature-password { margin-top: 5px; }
+.signature-image-preview { width: 136px; height: 54px; background: var(--background); border: 1px solid var(--border); border-radius: 8px; }
+.signature-image-preview .thumbnail { width: 100%; height: 100%; }
+.signature-settings .settings-row input[type="number"] { width: 86px; }
 .process-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .loading-line, .progress-panel, .result, .error, .notice { margin-top: 12px; font-size: 13px; }
 .loading-line { display: flex; align-items: center; gap: 8px; color: var(--muted); }

@@ -14,8 +14,11 @@
 - **แปลง PDF เป็นรูปภาพ** — คลิกเลือกรูปย่อหรือพิมพ์ช่วงหน้า เว้นว่างเพื่อแปลงทุกหน้า เลือก PNG หรือ JPEG ที่ 72, 150, 300 หรือ 600 DPI ถ้าได้หลายรูปจะดาวน์โหลดเป็น ZIP
 - **แปลงรูปภาพเป็น PDF** — เลือกและจัดลำดับรูป PNG, JPEG, WebP, GIF, BMP หรือ AVIF โดยแต่ละรูปเป็นหนึ่งหน้า
 - **จัดการหน้าเอกสาร** — คลิกภาพขนาดย่อเพื่อดูแบบขยาย แล้วจัดเรียง ลบ หรือหมุนหน้าที่ต้องการ
+- **เซ็น PDF** — ใช้ใบรับรอง `.p12` หรือ `.pfx` ที่มีคีย์ RSA เพื่อเซ็นดิจิทัลทั้งไฟล์ หรือวางรูปลายเซ็น PNG/JPEG ไว้ที่มุมของหน้าที่เลือก ใช้ทั้งสองอย่างพร้อมกันได้
 
 หลังเปิดเว็บออนไลน์ครั้งแรก ให้รอข้อความ **พร้อมใช้งานออฟไลน์** แล้วเปิดเว็บจากเบราว์เซอร์เดิมได้แม้อินเทอร์เน็ตหลุด ไฟล์ PDF ต้องปลดล็อกก่อนใช้ และการคัดลอกหน้าอาจไม่เก็บลายเซ็นดิจิทัล บุ๊กมาร์ก หรือการทำงานของแบบฟอร์ม
+
+สำหรับการเซ็น ให้ใช้ PDF ต้นฉบับที่ยังไม่มีลายเซ็นดิจิทัล รูปลายเซ็นแสดงบนหน้าเอกสาร ส่วนใบรับรองใช้ตรวจความครบถ้วนของไฟล์และข้อมูลผู้เซ็น ความน่าเชื่อถือของใบรับรองขึ้นอยู่กับโปรแกรมตรวจสอบและผู้ออกใบรับรอง
 
 ## English
 
@@ -26,6 +29,7 @@ PDF Studio is a free Thai and English PDF toolkit with light and dark themes. It
 - Merge PDFs by dragging files into order. To split a PDF, click thumbnails or enter ranges, then save the selected pages as one PDF or separate the ranges into individual PDFs. Multiple output files download as a ZIP.
 - Click thumbnails or enter page ranges to export selected pages to PNG or JPEG at 72, 150, 300 or 600 DPI. Leave the selection blank to export the whole PDF. Combine PNG, JPEG, WebP, GIF, BMP and AVIF images into a PDF.
 - Preview, reorder, delete and rotate pages using thumbnails.
+- Sign the whole PDF with an RSA `.p12` or `.pfx`, place a PNG/JPEG signature image on a chosen page and corner, or do both together. Start with an unsigned PDF. Certificate trust depends on the issuer and the viewer.
 - After the first online visit shows **Ready for offline use**, reopen the site in the same browser without an internet connection.
 
 Use unlocked PDFs. Available memory and canvas size affect large files and 600 DPI exports. Page-copy operations may lose digital signatures, bookmarks or interactive form behavior. PDF compression was deferred because a lossless rewrite can increase file size, while raster compression can reduce quality and remove searchable text.

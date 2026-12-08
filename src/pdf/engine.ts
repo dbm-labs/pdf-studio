@@ -1,5 +1,6 @@
 import { degrees, PDFDocument } from 'pdf-lib';
 import JSZip from 'jszip';
+import { embedLocalImage } from './images';
 import { baseName, parseRanges, PdfError, type Output, type WorkerJob } from './model';
 
 function pdfOutput(name: string, bytes: Uint8Array<ArrayBufferLike>): Output {
@@ -23,31 +24,12 @@ async function zipOutputs(name: string, entries: Output[], progress: (value: num
 }
 
 async function addImage(document: PDFDocument, file: File) {
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new PdfError('invalidImage');
-  }
-  let canvas: OffscreenCanvas | undefined;
-  try {
-    canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d');
-    if (!context) throw new PdfError('canvas');
-    context.drawImage(bitmap, 0, 0);
-    const jpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name);
-    const normalized = await canvas.convertToBlob({ type: jpeg ? 'image/jpeg' : 'image/png', quality: 0.95 });
-    const buffer = await normalized.arrayBuffer();
-    const image = jpeg ? await document.embedJpg(buffer) : await document.embedPng(buffer);
-    // One CSS pixel corresponds to 0.75 points, with a PDF page-size ceiling.
-    const scale = Math.min(0.75, 14400 / Math.max(image.width, image.height));
-    const width = image.width * scale;
-    const height = image.height * scale;
-    document.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
-  } finally {
-    bitmap.close();
-    if (canvas) canvas.width = canvas.height = 0;
-  }
+  const image = await embedLocalImage(document, file);
+  // One CSS pixel corresponds to 0.75 points, with a PDF page-size ceiling.
+  const scale = Math.min(0.75, 14400 / Math.max(image.width, image.height));
+  const width = image.width * scale;
+  const height = image.height * scale;
+  document.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
 }
 
 export async function processJob(job: WorkerJob, progress: (value: number) => void): Promise<Output> {
@@ -67,6 +49,11 @@ export async function processJob(job: WorkerJob, progress: (value: number) => vo
     }
     if (!document.getPageCount()) throw new PdfError('emptyPages');
     return pdfOutput(job.kind === 'merge' ? 'merged.pdf' : 'images.pdf', await document.save());
+  }
+
+  if (job.kind === 'sign') {
+    const { signDocument } = await import('./sign');
+    return pdfOutput(`${baseName(job.file.name)}-signed.pdf`, await signDocument(await readPdf(job.file), job, progress));
   }
 
   if (job.kind !== 'split' && job.kind !== 'edit') throw new PdfError('processing');
